@@ -1,35 +1,6 @@
-import { HEAD_END, SHOULDER_NODE, SPINE_NODES, type Gecko } from "./gecko";
+import { HEAD_END, PROFILE, SHOULDER_NODE, SPINE_NODES, type Gecko } from "./gecko";
 import { type Vec2, clamp, lerp, vec } from "./math";
 
-/**
- * Half-width of the body at each spine node, as a multiple of `gecko.width`.
- * Wide rounded head, a short neck, a plump torso and a long tapering tail.
- */
-const PROFILE_KEYS: [number, number][] = [
-  [0, 0.62],
-  [1, 0.98],
-  [2, 1.08],
-  [3, 0.96],
-  [4, 0.7],
-  [5, 0.86],
-  [7, 1.08],
-  [9, 1.0],
-  [10, 0.82],
-  [11, 0.8],
-  [14, 0.66],
-  [18, 0.44],
-  [21, 0.24],
-  [SPINE_NODES - 1, 0.1],
-];
-
-export const PROFILE: number[] = Array.from({ length: SPINE_NODES }, (_, i) => {
-  for (let k = 1; k < PROFILE_KEYS.length; k++) {
-    const [i0, w0] = PROFILE_KEYS[k - 1];
-    const [i1, w1] = PROFILE_KEYS[k];
-    if (i <= i1) return lerp(w0, w1, (i - i0) / (i1 - i0));
-  }
-  return PROFILE_KEYS[PROFILE_KEYS.length - 1][1];
-});
 
 /** Scratch space reused every frame so drawing does not allocate per node. */
 const display: Vec2[] = Array.from({ length: SPINE_NODES }, () => vec());

@@ -16,6 +16,7 @@ import {
   sub,
   vec,
 } from "./math";
+import { resolveCollisions } from "./collision";
 import { type Fly, MAX_FLIES, createFly, scareFly, updateFly } from "./flies";
 import { updateLegs } from "./legs";
 import { Sunlight } from "./sunlight";
@@ -32,8 +33,8 @@ export type ColonyEvent = { kind: "catch" | "miss"; at: Vec2 };
 const EDGE_MARGIN = 30;
 /** How far a gecko can spot a fly. */
 const SIGHT = 120;
-/** Spine nodes that feel for neighbours: snout, shoulders, hips. */
-const SENSE_NODES = [0, 4, 9];
+/** Spine nodes that feel for neighbours: a point ahead of the snout (-1), snout, shoulders, hips. */
+const SENSE_NODES = [-1, 0, 4, 9];
 
 /** All geckos on the rock, plus the shared world they live in. */
 export class Colony {
@@ -95,6 +96,17 @@ export class Colony {
 
   sunAt = (p: Vec2): number => this.sunlight.at(p, this.time);
 
+  /** How occupied a spot is by geckos other than `self`: 0 = free, 1+ = taken. */
+  crowding(p: Vec2, self: Gecko): number {
+    let c = 0;
+    for (const o of this.geckos) {
+      if (o === self) continue;
+      const d = distance(p, o.spine.nodes[PIVOT_NODE]);
+      c += Math.max(0, 1 - d / (o.length * 1.1));
+    }
+    return c;
+  }
+
   /** Release a fly at a point. The oldest fly leaves if there are too many. */
   addFly(at: Vec2): Fly {
     if (this.flies.length >= MAX_FLIES) this.flies.shift();
@@ -138,6 +150,9 @@ export class Colony {
     this.flies = this.flies.filter((f) => !f.eaten && updateFly(f, dt));
     for (const g of this.geckos) this.think(g, dt);
     for (const g of this.geckos) this.move(g, dt);
+    // Bodies are solid: undo any overlap the steering could not prevent.
+    resolveCollisions(this.geckos);
+    for (const g of this.geckos) updateLegs(g, dt);
   }
 
   // --- Behaviour --------------------------------------------------------
@@ -173,7 +188,7 @@ export class Colony {
       if (next === "stroll") {
         // In shade, walk toward somewhere warmer; in sun (or at night), just wander.
         const cold = this.sunAt(g.pos) < 0.55 && this.night < 0.5;
-        g.goal = cold ? findSunnySpot(g.rng, g.pos, this.sunAt, this.bounds) : null;
+        g.goal = cold ? findSunnySpot(g.rng, g.pos, this.sunAt, this.bounds, (p) => this.crowding(p, g)) : null;
       }
     }
 
@@ -310,22 +325,24 @@ export class Colony {
     const wanderTurn = 0.7 * Math.sin(0.31 * t + g.wanderSeed) + 0.45 * Math.sin(0.127 * t + 1.7 * g.wanderSeed);
     let s = add(scale(fwd, 1), scale(fromAngle(g.heading + wanderTurn), 0.7));
 
-    // Personal space: keep head, shoulders and hips off other geckos' bodies.
-    const radius = g.width * 3.6;
+    // Personal space: keep head, shoulders and hips off other geckos' bodies,
+    // and feel ahead of the snout so a gecko turns before it bumps into one.
+    const radius = g.width * 4.2;
+    const ahead = add(g.pos, scale(fwd, g.width * 4));
     let push = vec();
     for (const o of this.geckos) {
       if (o === g) continue;
       if (distance(o.pos, g.pos) > o.length + g.length + radius) continue;
       for (const mine of SENSE_NODES) {
-        const me = g.spine.nodes[mine];
-        const weight = mine === 0 ? 1 : 0.6;
+        const me = mine < 0 ? ahead : g.spine.nodes[mine];
+        const weight = mine <= 0 ? 1 : 0.6;
         for (let i = 0; i < o.spine.nodes.length; i += 2) {
           const d = distance(me, o.spine.nodes[i]);
           if (d > 0 && d < radius) push = add(push, scale(normalize(sub(me, o.spine.nodes[i])), weight * ((radius - d) / radius)));
         }
       }
     }
-    s = add(s, scale(push, 2.6));
+    s = add(s, scale(push, 3.6));
 
     // Turn back before reaching the edge of the visible rock.
     const b = this.bounds;
@@ -399,6 +416,5 @@ export class Colony {
     g.pos.y = clamp(g.pos.y, 2, WORLD_H - 2);
 
     g.spine.update(g.pos, dir);
-    updateLegs(g, dt);
   }
 }

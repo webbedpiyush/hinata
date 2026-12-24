@@ -80,3 +80,29 @@ describe("night", () => {
     expect(moving(1)).toBeGreaterThan(moving(0));
   });
 });
+
+describe("bodies are solid", () => {
+  it("geckos never end a step lying on top of each other", async () => {
+    const { deepestBodyOverlap } = await import("./collision");
+    const c = new Colony(16);
+    let worst = 0;
+    for (let i = 0; i < 120 * 90; i++) {
+      c.update(1 / 120);
+      if (i % 2400 === 0) c.addFly({ x: WORLD_W / 2, y: WORLD_H / 2 });
+      if (i > 120 && i % 10 === 0) worst = Math.max(worst, deepestBodyOverlap(c.geckos));
+    }
+    // Allow a sliver for the soft, lagging tail tip.
+    expect(worst).toBeLessThan(0.5);
+  }, 30_000);
+
+  it("pushes apart two geckos spawned on the same spot", async () => {
+    const { deepestBodyOverlap } = await import("./collision");
+    const c = new Colony(2);
+    const [a, b] = c.geckos;
+    b.spine.teleport(a.pos, a.heading);
+    b.pos = { ...a.pos };
+    b.heading = a.heading;
+    run(c, 1);
+    expect(deepestBodyOverlap(c.geckos)).toBeLessThan(0.5);
+  });
+});

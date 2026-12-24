@@ -80,8 +80,10 @@ stroll odds × (1.6 − warmth)    × (1 + 0.8·night)
 
 Geckos are cold-blooded, so a gecko in a sunny patch tends to stay. A gecko
 in the shade tends to leave, and when it strolls it first samples a dozen
-nearby points and walks to the warmest one (`findSunnySpot`). Most geckos are
-nocturnal, so at night they bask less and roam more.
+nearby points and walks to the best one (`findSunnySpot`). A spot's score is
+its warmth minus how crowded it is, so geckos spread out over the sunny
+patches instead of all piling into the same one. Most geckos are nocturnal,
+so at night they bask less and roam more.
 
 ### Sunlight
 
@@ -102,7 +104,7 @@ Moving states add up several intentions and normalise the sum:
 ```text
 s = 1.0·forward
   + 0.7·wander
-  + 2.6·personalSpace
+  + 3.6·personalSpace
   + 4.5·edgeAvoidance
   + 1.8·goal            (sunny spot)
   + 3 or 8·prey         (stalk or lunge)
@@ -111,9 +113,10 @@ s = 1.0·forward
 
 - **Wander** is the current heading plus two slow sines at unrelated rates,
   so the path curves smoothly and never repeats quickly.
-- **Personal space** checks the snout, shoulders and hips against other
-  geckos' spines and pushes away from anything closer than `3.6 × width`. That
-  stops geckos walking over each other's tails.
+- **Personal space** checks the snout, shoulders, hips and a point just
+  ahead of the snout against other geckos' spines. It pushes away from
+  anything closer than `4.2 × width`, so a gecko turns aside before it walks
+  into someone.
 - **Edge avoidance** ramps up inside a 30-unit margin of the visible rock. On
   a phone, where part of the world is cropped, the margin follows the visible
   area.
@@ -178,6 +181,25 @@ behind the one in front of it:
 3. **Stiffness.** Head and torso nodes snap fully into place. Tail nodes only
    move part of the way each step, down to 45 % at the tip. They lag behind
    and swing through turns, which gives follow-through.
+
+### Solid bodies
+
+Steering only changes where a gecko wants to go. It cannot stop a walker
+from bumping into a gecko that is basking and not steering at all. So after
+every step `collision.ts` treats each body as a row of circles along the
+spine, one every other node. Each circle's radius is the body half-width plus
+some padding. The torso gets extra padding, which leaves room for the splayed
+legs.
+
+For each pair of nearby geckos it finds the deepest overlap and pushes the
+two apart along it. The push is shared by mass: a resting gecko counts as
+2.5× heavier than a walking one, so walkers slide around sleepers instead of
+shoving them across the rock. Three passes settle crowded clusters. The whole
+gecko moves as one (snout and every spine node), and planted feet stay where
+they are, then step to catch up.
+
+With 16 geckos crowding a fly for a minute, the bodies never overlap.
+Without this pass they overlapped in about three samples out of four.
 
 ### Legs
 
@@ -285,9 +307,10 @@ Several geckos can chase the same fly. The quickest one wins.
 ## Performance
 
 - At most 16 geckos, each with 24 spine nodes and 4 legs.
-- The personal-space check is `O(n²)` over a few sample nodes, about 9,000
-  distance checks per step at the maximum count. For hundreds of geckos, use
-  a spatial grid.
+- Personal space and collisions are `O(n²)` over pairs of geckos. A cheap
+  bounding check skips pairs that are far apart. Only nearby pairs compare
+  their 12 × 12 body circles. A minute of simulation with 16 geckos runs in
+  about 1.5 s of CPU. For hundreds of geckos, use a spatial grid.
 - Draw scratch arrays are reused, and the rock is a single `drawImage`.
 
 ## Changing things
@@ -297,9 +320,10 @@ Several geckos can chase the same fly. The quickest one wins.
 | Bigger or faster geckos | `gecko.ts` | `length`, `strollSpeed`, `dartSpeed` |
 | Lazier or busier geckos | `behavior.ts` | `STATES` durations, `NATURAL_NEXT` odds |
 | Bendier body | `gecko.ts` | `maxBend`, `stiffness` |
+| Personal space | `collision.ts`, `colony.ts` | `padding`, `mass`, avoidance radius |
 | Longer stride, different gait | `legs.ts` | thresholds, `BLOCKERS`, `restPosition` |
 | New colour morph | `appearance.ts` | add to `PALETTES` and the pattern switch |
-| Body shape | `gecko-renderer.ts` | `PROFILE_KEYS` |
+| Body shape (drawn and collision) | `gecko.ts` | `PROFILE_KEYS` |
 | More or less sun | `sunlight.ts` | patch count, radius, drift |
 
 ## Summary

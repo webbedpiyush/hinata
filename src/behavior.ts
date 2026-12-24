@@ -67,11 +67,14 @@ export function findSunnySpot(
   from: Vec2,
   sunAt: (p: Vec2) => number,
   bounds: { x0: number; y0: number; x1: number; y1: number },
+  crowding: (p: Vec2) => number = () => 0,
   radius = 110,
   samples = 14,
 ): Vec2 {
+  // A sunny spot that another gecko already occupies is worth much less.
+  const score = (p: Vec2) => sunAt(p) - crowding(p) * 1.2;
   let best = from;
-  let bestLight = sunAt(from);
+  let bestLight = score(from);
   const pad = 30;
   for (let i = 0; i < samples; i++) {
     const a = rng.range(0, Math.PI * 2);
@@ -80,7 +83,7 @@ export function findSunnySpot(
       x: Math.min(Math.max(from.x + Math.cos(a) * r, bounds.x0 + pad), bounds.x1 - pad),
       y: Math.min(Math.max(from.y + Math.sin(a) * r, bounds.y0 + pad), bounds.y1 - pad),
     };
-    const light = sunAt(p);
+    const light = score(p);
     if (light > bestLight) {
       best = p;
       bestLight = light;

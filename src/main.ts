@@ -8,7 +8,8 @@ import { Hud } from "./hud";
 import { startLoop } from "./loop";
 import { type Vec2, vec } from "./math";
 import { Night } from "./night";
-import { Dapple, bakeRock } from "./scene";
+import { bakeRock } from "./rock";
+import { Dapple } from "./scene";
 import { View } from "./view";
 
 /** Keep roughly the same density of geckos whatever the size of the rock. */

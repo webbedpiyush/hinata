@@ -44,6 +44,9 @@ export class Colony {
   private flyId = 0;
   readonly sunlight = new Sunlight(WORLD_SEED ^ 0x5a5a);
   time = 0;
+  /** 0 = midday, 1 = night. Eases toward `nightTarget`. */
+  night = 0;
+  nightTarget = 0;
   /** The part of the world the visitor can actually see. */
   bounds: Bounds = { x0: 0, y0: 0, x1: WORLD_W, y1: WORLD_H };
   private spawnRng = new Rng(WORLD_SEED);
@@ -129,6 +132,7 @@ export class Colony {
 
   update(dt: number): void {
     this.time += dt;
+    this.night = approach(this.night, this.nightTarget, 0.7, dt);
     this.flies = this.flies.filter((f) => !f.eaten && updateFly(f, dt));
     for (const g of this.geckos) this.think(g, dt);
     for (const g of this.geckos) this.move(g, dt);
@@ -162,11 +166,12 @@ export class Colony {
         this.animateIdle(g, dt);
         return;
       }
-      const next = chooseNextState(g, this.sunAt(g.pos));
+      const next = chooseNextState(g, this.sunAt(g.pos), this.night);
       enterState(g, next);
       if (next === "stroll") {
-        // In shade, walk toward somewhere warmer; in sun, just wander.
-        g.goal = this.sunAt(g.pos) < 0.55 ? findSunnySpot(g.rng, g.pos, this.sunAt, this.bounds) : null;
+        // In shade, walk toward somewhere warmer; in sun (or at night), just wander.
+        const cold = this.sunAt(g.pos) < 0.55 && this.night < 0.5;
+        g.goal = cold ? findSunnySpot(g.rng, g.pos, this.sunAt, this.bounds) : null;
       }
     }
 
@@ -279,7 +284,7 @@ export class Colony {
   private targetSpeed(g: Gecko): number {
     switch (g.state) {
       case "stroll":
-        return g.strollSpeed;
+        return g.strollSpeed * (1 + this.night * 0.25);
       case "dart":
         return g.dartSpeed;
       case "flee":

@@ -3,10 +3,11 @@ import { Colony } from "./colony";
 import { WORLD_H, WORLD_W } from "./config";
 import { Effects } from "./effects";
 import { drawFly, drawFlyShadow } from "./flies";
-import { drawGecko, drawGeckoDebug, drawGeckoShadow } from "./gecko-renderer";
+import { drawEyeShine, drawGecko, drawGeckoDebug, drawGeckoShadow } from "./gecko-renderer";
 import { Hud } from "./hud";
 import { startLoop } from "./loop";
 import { type Vec2, vec } from "./math";
+import { Night } from "./night";
 import { Dapple, bakeRock } from "./scene";
 import { View } from "./view";
 
@@ -16,6 +17,7 @@ const colony = new Colony();
 const rock = bakeRock();
 const dapple = new Dapple(colony.sunlight);
 const effects = new Effects();
+const night = new Night();
 let debug = false;
 let pointer: Vec2 = vec(WORLD_W / 2, WORLD_H / 2);
 
@@ -39,6 +41,10 @@ const actions = {
   },
   toggleDebug: () => {
     debug = !debug;
+  },
+  toggleNight: () => {
+    colony.nightTarget = colony.nightTarget > 0.5 ? 0 : 1;
+    hud.setNight(colony.nightTarget > 0.5);
   },
 };
 const hud = new Hud(actions);
@@ -86,6 +92,10 @@ window.addEventListener("keydown", (e) => {
     case "R":
       actions.reset();
       break;
+    case "n":
+    case "N":
+      actions.toggleNight();
+      break;
   }
 });
 
@@ -105,11 +115,15 @@ startLoop(
     const t = colony.time;
     ctx.drawImage(rock, 0, 0, WORLD_W, WORLD_H);
     for (const g of colony.geckos) drawGeckoShadow(ctx, g, t);
-    for (const f of colony.flies) if (f.altitude < 0.5) drawFly(ctx, f);
+    const n = colony.night;
+    for (const f of colony.flies) if (f.altitude < 0.5) drawFly(ctx, f, n);
     for (const g of colony.geckos) drawGecko(ctx, g, t);
-    dapple.draw(ctx, t);
+    dapple.draw(ctx, t, 0.38 * (1 - n));
     for (const f of colony.flies) drawFlyShadow(ctx, f);
-    for (const f of colony.flies) if (f.altitude >= 0.5) drawFly(ctx, f);
+    night.drawTint(ctx, n, t);
+    for (const g of colony.geckos) drawEyeShine(ctx, g, n);
+    for (const f of colony.flies) if (f.altitude >= 0.5) drawFly(ctx, f, n);
+    night.drawFireflies(ctx, n, t);
     effects.draw(ctx);
     if (debug) for (const g of colony.geckos) drawGeckoDebug(ctx, g);
     view.present();

@@ -6,6 +6,7 @@ export interface HudActions {
   startle(): void;
   reset(): void;
   toggleDebug(): void;
+  toggleNight(): void;
 }
 
 /** A small, quiet overlay: title, controls, and buttons for touch screens. */
@@ -25,9 +26,10 @@ export class Hud {
         <span class="hud-count" aria-live="polite"></span>
         <button data-a="more" aria-label="More geckos">+</button>
         <button data-a="startle">startle</button>
+        <button data-a="toggleNight" class="hud-night">night</button>
         <button data-a="reset">reset</button>
       </div>
-      <p class="hud-keys"><kbd>space</kbd> startle <kbd>[</kbd><kbd>]</kbd> geckos <kbd>D</kbd> skeleton <kbd>H</kbd> hide <kbd>R</kbd> reset</p>
+      <p class="hud-keys"><kbd>space</kbd> startle <kbd>[</kbd><kbd>]</kbd> geckos <kbd>D</kbd> skeleton <kbd>N</kbd> day/night <kbd>H</kbd> hide <kbd>R</kbd> reset</p>
     `;
     this.count = this.root.querySelector(".hud-count")!;
     this.root.addEventListener("pointerdown", (e) => e.stopPropagation());
@@ -43,6 +45,10 @@ export class Hud {
     const [fewer, more] = this.root.querySelectorAll<HTMLButtonElement>("[data-a=fewer], [data-a=more]");
     fewer.disabled = n <= MIN_GECKOS;
     more.disabled = n >= MAX_GECKOS;
+  }
+
+  setNight(isNight: boolean): void {
+    this.root.querySelector(".hud-night")!.textContent = isNight ? "day" : "night";
   }
 
   toggle(): void {

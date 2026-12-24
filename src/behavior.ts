@@ -50,11 +50,14 @@ export function enterState(g: Gecko, state: GeckoState): void {
 }
 
 /** Pick the next state when the current one runs out. `sun` is the light at the gecko. */
-export function chooseNextState(g: Gecko, sun: number): GeckoState {
+export function chooseNextState(g: Gecko, sun: number, night = 0): GeckoState {
   const table = { ...(NATURAL_NEXT[g.state] ?? { stroll: 1 }) } as Record<GeckoState, number>;
   // Geckos are ectotherms: in warm light they bask much more, in shade they move on.
-  if (table.bask !== undefined) table.bask *= 0.3 + sun * 2.4;
-  if (table.stroll !== undefined) table.stroll *= 1.6 - sun;
+  // Most geckos are nocturnal, so after dark they rest less and roam more.
+  const warmth = sun * (1 - night);
+  if (table.bask !== undefined) table.bask *= (0.3 + warmth * 2.4) * (1 - night * 0.6);
+  if (table.stroll !== undefined) table.stroll *= (1.6 - warmth) * (1 + night * 0.8);
+  if (table.dart !== undefined) table.dart *= 1 + night * 0.5;
   return g.rng.weighted(table);
 }
 

@@ -64,3 +64,19 @@ describe("hunting", () => {
     expect(caught).toBe(true);
   });
 });
+
+describe("night", () => {
+  it("geckos are more active after dark", () => {
+    const moving = (night: number) => {
+      const c = new Colony(8);
+      c.nightTarget = c.night = night;
+      let movingFrames = 0;
+      for (let i = 0; i < 120 * 60; i++) {
+        c.update(1 / 120);
+        for (const g of c.geckos) if (g.speed > 3) movingFrames++;
+      }
+      return movingFrames;
+    };
+    expect(moving(1)).toBeGreaterThan(moving(0));
+  });
+});

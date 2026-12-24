@@ -104,7 +104,8 @@ export function drawFlyShadow(ctx: CanvasRenderingContext2D, f: Fly): void {
   ctx.fill();
 }
 
-export function drawFly(ctx: CanvasRenderingContext2D, f: Fly): void {
+export function drawFly(ctx: CanvasRenderingContext2D, f: Fly, night = 0): void {
+  if (night > 0.5) return drawMoth(ctx, f);
   const { x, y } = f.pos;
   // Wings: blurred when flying, folded when landed.
   const spread = f.landed ? 0.25 : 0.6 + Math.sin(f.wing) * 0.5;
@@ -125,4 +126,20 @@ export function drawFly(ctx: CanvasRenderingContext2D, f: Fly): void {
   ctx.fillStyle = "#b0352f";
   ctx.fillRect(x - 1.3, y - 2.3, 1, 1);
   ctx.fillRect(x + 0.3, y - 2.3, 1, 1);
+}
+
+/** After dark the insects are moths: pale, soft, slower wingbeats. */
+function drawMoth(ctx: CanvasRenderingContext2D, f: Fly): void {
+  const { x, y } = f.pos;
+  const flap = f.landed ? 1 : 0.55 + Math.abs(Math.sin(f.wing * 0.35)) * 0.6;
+  ctx.fillStyle = "rgba(236, 226, 205, 0.9)";
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(x + s * 2.1 * flap, y - 0.2, 2.4 * flap + 0.4, 1.9, s * 0.35, 0, TAU);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#6e5e4c";
+  ctx.beginPath();
+  ctx.ellipse(x, y, 0.9, 2.1, 0, 0, TAU);
+  ctx.fill();
 }

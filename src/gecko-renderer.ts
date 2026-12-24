@@ -299,8 +299,11 @@ function drawFace(ctx: CanvasRenderingContext2D, g: Gecko): void {
   // Eyes bulge out on the sides of the head.
   const open = g.blink > 0 ? Math.abs(Math.cos(Math.PI * g.blink)) : 1;
   const r = g.width * 0.42;
+  const eyes: Vec2[] = [];
+  eyeCache.set(g, { eyes, open, r });
   for (const side of [-1, 1]) {
     const e = bodyPoint(g, 1.6 / (SPINE_NODES - 1), side * 0.78);
+    eyes.push(e);
     ctx.save();
     ctx.translate(e.x, e.y);
     ctx.rotate(Math.atan2(f.y, f.x));
@@ -317,6 +320,22 @@ function drawFace(ctx: CanvasRenderingContext2D, g: Gecko): void {
     ctx.fillStyle = "#120c08";
     ctx.fillRect(-r * 0.18, -r * 0.8, r * 0.36, r * 1.6);
     ctx.restore();
+  }
+}
+
+const eyeCache = new WeakMap<Gecko, { eyes: Vec2[]; open: number; r: number }>();
+
+/** Night-time eyeshine: gecko eyes catch the moonlight. Call after drawGecko. */
+export function drawEyeShine(ctx: CanvasRenderingContext2D, g: Gecko, strength: number): void {
+  const c = eyeCache.get(g);
+  if (!c || strength <= 0.01) return;
+  for (const e of c.eyes) {
+    const rad = c.r * 1.9;
+    const grad = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, rad);
+    grad.addColorStop(0, `rgba(255, 236, 150, ${0.75 * strength * c.open})`);
+    grad.addColorStop(1, "rgba(255, 236, 150, 0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(e.x - rad, e.y - rad, rad * 2, rad * 2);
   }
 }
 

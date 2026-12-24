@@ -1,6 +1,6 @@
 import "./styles.css";
 import { Colony } from "./colony";
-import { WORLD_H, WORLD_W } from "./config";
+import { INITIAL_GECKOS, WORLD_H, WORLD_W } from "./config";
 import { Effects } from "./effects";
 import { drawFly, drawFlyShadow } from "./flies";
 import { drawEyeShine, drawGecko, drawGeckoDebug, drawGeckoShadow } from "./gecko-renderer";
@@ -11,9 +11,18 @@ import { Night } from "./night";
 import { Dapple, bakeRock } from "./scene";
 import { View } from "./view";
 
+function startingCount(): number {
+  const b = view.visibleWorld();
+  const share = ((b.x1 - b.x0) * (b.y1 - b.y0)) / (WORLD_W * WORLD_H);
+  return Math.max(3, Math.min(INITIAL_GECKOS, Math.round(INITIAL_GECKOS * share * 2.2)));
+}
+
 const canvas = document.querySelector<HTMLCanvasElement>("#scene")!;
 const view = new View(canvas);
-const colony = new Colony();
+const colony = new Colony(0);
+// Spawn inside what is actually on screen, and fewer geckos on small screens.
+colony.bounds = view.visibleWorld();
+colony.reset(startingCount());
 const rock = bakeRock();
 const dapple = new Dapple(colony.sunlight);
 const effects = new Effects();
@@ -36,6 +45,7 @@ const actions = {
     effects.dust(pointer, 10);
   },
   reset: () => {
+    colony.bounds = view.visibleWorld();
     colony.reset();
     hud.setCount(colony.geckos.length);
   },

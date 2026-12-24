@@ -73,8 +73,10 @@ export class Colony {
     // Try a few spots and keep the one farthest from everyone else.
     let pos = vec();
     let best = -1;
+    const padX = Math.min(60, (b.x1 - b.x0) / 4);
+    const padY = Math.min(45, (b.y1 - b.y0) / 4);
     for (let attempt = 0; attempt < 12; attempt++) {
-      const p = vec(r.range(b.x0 + 60, b.x1 - 60), r.range(b.y0 + 45, b.y1 - 45));
+      const p = vec(r.range(b.x0 + padX, b.x1 - padX), r.range(b.y0 + padY, b.y1 - padY));
       const room = Math.min(Infinity, ...this.geckos.map((o) => distance(o.spine.nodes[6], p)));
       if (room > best) {
         best = room;

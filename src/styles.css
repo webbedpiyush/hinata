@@ -114,3 +114,13 @@ body {
     display: none;
   }
 }
+
+@media (max-width: 520px) {
+  .hud {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    max-width: none;
+    padding: 10px 12px;
+  }
+}

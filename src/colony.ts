@@ -27,6 +27,8 @@ export interface Bounds {
 }
 
 const EDGE_MARGIN = 30;
+/** Spine nodes that feel for neighbours: snout, shoulders, hips. */
+const SENSE_NODES = [0, 4, 9];
 
 /** All geckos on the rock, plus the shared world they live in. */
 export class Colony {
@@ -54,7 +56,18 @@ export class Colony {
     if (this.geckos.length >= MAX_GECKOS) return null;
     const r = this.spawnRng;
     const b = this.bounds;
-    const pos = vec(r.range(b.x0 + 60, b.x1 - 60), r.range(b.y0 + 45, b.y1 - 45));
+    // Try a few spots and keep the one farthest from everyone else.
+    let pos = vec();
+    let best = -1;
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const p = vec(r.range(b.x0 + 60, b.x1 - 60), r.range(b.y0 + 45, b.y1 - 45));
+      const room = Math.min(Infinity, ...this.geckos.map((o) => distance(o.spine.nodes[6], p)));
+      if (room > best) {
+        best = room;
+        pos = p;
+      }
+      if (room > 80) break;
+    }
     const g = createGecko(this.nextId++, Math.floor(r.range(1, 2 ** 31)), pos, r.range(0, TAU));
     this.geckos.push(g);
     return g;
@@ -167,16 +180,19 @@ export class Colony {
     const wanderTurn = 0.7 * Math.sin(0.31 * t + g.wanderSeed) + 0.45 * Math.sin(0.127 * t + 1.7 * g.wanderSeed);
     let s = add(scale(fwd, 1), scale(fromAngle(g.heading + wanderTurn), 0.7));
 
-    // Personal space: keep the snout away from other geckos' bodies.
-    const radius = g.width * 4.2;
+    // Personal space: keep head, shoulders and hips off other geckos' bodies.
+    const radius = g.width * 3.6;
     let push = vec();
     for (const o of this.geckos) {
       if (o === g) continue;
-      if (distance(o.pos, g.pos) > o.length + radius) continue;
-      const nodes = o.spine.nodes;
-      for (let i = 0; i < nodes.length; i += 3) {
-        const d = distance(g.pos, nodes[i]);
-        if (d > 0 && d < radius) push = add(push, scale(normalize(sub(g.pos, nodes[i])), (radius - d) / radius));
+      if (distance(o.pos, g.pos) > o.length + g.length + radius) continue;
+      for (const mine of SENSE_NODES) {
+        const me = g.spine.nodes[mine];
+        const weight = mine === 0 ? 1 : 0.6;
+        for (let i = 0; i < o.spine.nodes.length; i += 2) {
+          const d = distance(me, o.spine.nodes[i]);
+          if (d > 0 && d < radius) push = add(push, scale(normalize(sub(me, o.spine.nodes[i])), weight * ((radius - d) / radius)));
+        }
       }
     }
     s = add(s, scale(push, 2.6));

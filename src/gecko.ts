@@ -1,4 +1,5 @@
 import { type Vec2, Rng, TAU, clamp, vec } from "./math";
+import { type Appearance, createAppearance } from "./appearance";
 import { type Leg, createLegs } from "./legs";
 import { Spine } from "./spine";
 
@@ -17,6 +18,7 @@ export interface Gecko {
   rng: Rng;
   spine: Spine;
   legs: Leg[];
+  look: Appearance;
 
   /** Snout position and heading drive the whole body. */
   pos: Vec2;
@@ -78,6 +80,7 @@ export function createGecko(id: number, seed: number, pos: Vec2, heading: number
     rng,
     spine,
     legs: [],
+    look: createAppearance(seed, id),
     pos: vec(pos.x, pos.y),
     heading,
     angularVelocity: 0,
@@ -86,7 +89,7 @@ export function createGecko(id: number, seed: number, pos: Vec2, heading: number
     stateTime: 0,
     stateDuration: rng.range(1, 4),
     length,
-    width: length * rng.range(0.075, 0.09),
+    width: length * rng.range(0.095, 0.11),
     strollSpeed: rng.range(14, 22),
     dartSpeed: rng.range(95, 130),
     turnStrength: rng.range(9, 14),

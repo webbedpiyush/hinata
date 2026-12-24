@@ -1,4 +1,5 @@
 import { type Vec2, Rng, TAU, clamp, vec } from "./math";
+import { type Leg, createLegs } from "./legs";
 import { Spine } from "./spine";
 
 /** Behaviour states. See docs/how-it-works.md for the transition table. */
@@ -15,6 +16,7 @@ export interface Gecko {
   id: number;
   rng: Rng;
   spine: Spine;
+  legs: Leg[];
 
   /** Snout position and heading drive the whole body. */
   pos: Vec2;
@@ -71,10 +73,11 @@ export function createGecko(id: number, seed: number, pos: Vec2, heading: number
     maxBend: (i) => (i <= HEAD_END ? 0.32 : i <= HIP_NODE ? 0.2 : 0.34),
   });
 
-  return {
+  const g: Gecko = {
     id,
     rng,
     spine,
+    legs: [],
     pos: vec(pos.x, pos.y),
     heading,
     angularVelocity: 0,
@@ -103,6 +106,8 @@ export function createGecko(id: number, seed: number, pos: Vec2, heading: number
     threat: null,
     reactDelay: 0,
   };
+  g.legs = createLegs(g);
+  return g;
 }
 
 /** Speed as a fraction of the fastest this gecko can run. */

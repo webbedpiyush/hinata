@@ -16,6 +16,7 @@ import {
   sub,
   vec,
 } from "./math";
+import { updateLegs } from "./legs";
 import { Sunlight } from "./sunlight";
 
 export interface Bounds {
@@ -234,5 +235,6 @@ export class Colony {
     g.pos.y = clamp(g.pos.y, 2, WORLD_H - 2);
 
     g.spine.update(g.pos, dir);
+    updateLegs(g, dt);
   }
 }

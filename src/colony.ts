@@ -102,6 +102,21 @@ export class Colony {
     return id === null ? undefined : this.flies.find((f) => f.id === id && !f.eaten && !f.leaving);
   }
 
+  /** The gecko whose body is under `point`, if any. */
+  geckoAt(point: Vec2): Gecko | undefined {
+    for (const g of [...this.geckos].reverse()) {
+      for (let i = 0; i < 16; i++) if (distance(g.spine.nodes[i], point) < g.width * 1.8) return g;
+    }
+    return undefined;
+  }
+
+  /** Poke one gecko: it bolts away from the finger immediately. */
+  poke(g: Gecko, from: Vec2): void {
+    g.threat = vec(from.x, from.y);
+    g.prey = null;
+    g.reactDelay = 0;
+  }
+
   /** Startle every gecko away from `point`. Closer geckos react sooner. */
   startle(point: Vec2): void {
     for (const g of this.geckos) {

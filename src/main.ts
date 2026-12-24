@@ -3,8 +3,10 @@ import { Colony } from "./colony";
 import { WORLD_H, WORLD_W } from "./config";
 import { Effects } from "./effects";
 import { drawFly, drawFlyShadow } from "./flies";
-import { drawGecko, drawGeckoShadow } from "./gecko-renderer";
+import { drawGecko, drawGeckoDebug, drawGeckoShadow } from "./gecko-renderer";
+import { Hud } from "./hud";
 import { startLoop } from "./loop";
+import { type Vec2, vec } from "./math";
 import { Dapple, bakeRock } from "./scene";
 import { View } from "./view";
 
@@ -14,11 +16,77 @@ const colony = new Colony();
 const rock = bakeRock();
 const dapple = new Dapple(colony.sunlight);
 const effects = new Effects();
+let debug = false;
+let pointer: Vec2 = vec(WORLD_W / 2, WORLD_H / 2);
+
+const actions = {
+  more: () => {
+    colony.addGecko();
+    hud.setCount(colony.geckos.length);
+  },
+  fewer: () => {
+    colony.removeGecko();
+    hud.setCount(colony.geckos.length);
+  },
+  startle: () => {
+    colony.startle(pointer);
+    effects.ring(pointer, 26);
+    effects.dust(pointer, 10);
+  },
+  reset: () => {
+    colony.reset();
+    hud.setCount(colony.geckos.length);
+  },
+  toggleDebug: () => {
+    debug = !debug;
+  },
+};
+const hud = new Hud(actions);
+hud.setCount(colony.geckos.length);
+
+canvas.addEventListener("pointermove", (e) => {
+  pointer = view.toWorld(e.clientX, e.clientY);
+});
 
 canvas.addEventListener("pointerdown", (e) => {
   const p = view.toWorld(e.clientX, e.clientY);
-  colony.addFly(p);
-  effects.ring(p, 8);
+  pointer = p;
+  const g = colony.geckoAt(p);
+  if (g) {
+    colony.poke(g, p);
+    effects.dust(p, 6);
+  } else {
+    colony.addFly(p);
+    effects.ring(p, 8);
+  }
+});
+
+window.addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  switch (e.key) {
+    case " ":
+      e.preventDefault();
+      actions.startle();
+      break;
+    case "[":
+      actions.fewer();
+      break;
+    case "]":
+      actions.more();
+      break;
+    case "d":
+    case "D":
+      actions.toggleDebug();
+      break;
+    case "h":
+    case "H":
+      hud.toggle();
+      break;
+    case "r":
+    case "R":
+      actions.reset();
+      break;
+  }
 });
 
 startLoop(
@@ -40,10 +108,10 @@ startLoop(
     for (const f of colony.flies) if (f.altitude < 0.5) drawFly(ctx, f);
     for (const g of colony.geckos) drawGecko(ctx, g, t);
     dapple.draw(ctx, t);
-    // Flying insects are above the canopy shade's plane on the rock.
     for (const f of colony.flies) drawFlyShadow(ctx, f);
     for (const f of colony.flies) if (f.altitude >= 0.5) drawFly(ctx, f);
     effects.draw(ctx);
+    if (debug) for (const g of colony.geckos) drawGeckoDebug(ctx, g);
     view.present();
   },
 );

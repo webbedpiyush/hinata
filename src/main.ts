@@ -93,6 +93,7 @@ canvas.addEventListener("pointerdown", (e) => {
   } else {
     colony.addFly(p);
     effects.ring(p, 8);
+    hud.dismissHint();
   }
 });
 

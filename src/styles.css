@@ -11,8 +11,13 @@ html,
 body {
   margin: 0;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
-  background: #000;
+  overscroll-behavior: none;
+  background: #5a3a22;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-text-size-adjust: 100%;
 }
 
 #scene {
@@ -24,8 +29,8 @@ body {
 
 .hud {
   position: fixed;
-  left: 16px;
-  bottom: 16px;
+  left: calc(16px + env(safe-area-inset-left));
+  bottom: calc(16px + env(safe-area-inset-bottom));
   max-width: min(470px, calc(100vw - 32px));
   padding: 12px 14px;
   border-radius: 12px;
@@ -43,6 +48,42 @@ body {
   opacity: 0;
   transform: translateY(8px);
   pointer-events: none;
+}
+
+.hud-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hud .hud-fold {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  margin: -4px -6px -4px 0;
+  border: none;
+  background: transparent;
+  opacity: 0.75;
+  transition: transform 0.25s;
+}
+
+.hud-folded .hud-fold {
+  transform: rotate(180deg);
+}
+
+.hud-folded .hud-body {
+  display: none;
+}
+
+.hud-hint {
+  transition: opacity 0.4s;
+}
+
+.hud-hinted .hud-hint {
+  display: none;
 }
 
 .hud-title {
@@ -78,6 +119,7 @@ body {
 }
 
 .hud button {
+  touch-action: manipulation;
   font: inherit;
   color: inherit;
   padding: 3px 10px;
@@ -109,18 +151,54 @@ body {
   border: 1px solid rgba(251, 238, 221, 0.35);
 }
 
-@media (hover: none) {
-  .hud-keys {
-    display: none;
+/* Phones: full-width bar along the bottom, roomy touch targets. */
+@media (max-width: 520px) {
+  .hud {
+    left: calc(10px + env(safe-area-inset-left));
+    right: calc(10px + env(safe-area-inset-right));
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    max-width: none;
+    padding: 10px 12px;
+  }
+
+  .hud-row {
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+
+  .hud-row button {
+    min-height: 36px;
+    min-width: 36px;
+    padding: 4px 9px;
+  }
+
+  .hud-count {
+    min-width: 0;
+    padding: 0 2px;
+    white-space: nowrap;
   }
 }
 
-@media (max-width: 520px) {
+/* Landscape phones: short screens, so tuck the panel into a corner pill. */
+@media (max-height: 480px) {
   .hud {
-    left: 10px;
-    right: 10px;
-    bottom: 10px;
-    max-width: none;
-    padding: 10px 12px;
+    left: calc(10px + env(safe-area-inset-left));
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    padding: 8px 12px;
+  }
+
+  .hud-sub {
+    display: none;
+  }
+
+  .hud-row button {
+    min-height: 34px;
+  }
+}
+
+/* Touch screens have no keyboard. */
+@media (hover: none) {
+  .hud-keys {
+    display: none;
   }
 }

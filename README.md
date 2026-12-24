@@ -3,6 +3,8 @@
 **hinata** (陽向, "a sunny spot") is a little patch of sun-warmed sandstone full
 of procedurally animated geckos. It runs in your browser.
 
+**Live: [hinata.piyushtiwari.engineer](https://hinata.piyushtiwari.engineer)**
+
 The geckos bask in the dappled light, wander off when the shade reaches them,
 dart and freeze, look around, flick their tongues and hunt the flies you
 release. At night they wake up properly, their eyes catch the moonlight and the
@@ -39,6 +41,17 @@ npm run dev
 npm run build     # type-check and bundle into dist/
 npm run preview   # serve the build
 npm test          # simulation tests (spine, IK, gait, behaviour, hunting)
+```
+
+## Deploy
+
+hinata is a static site served by [Cloudflare Workers](https://developers.cloudflare.com/workers/static-assets/)
+on a custom domain. The configuration lives in `cloudflare.config.ts`.
+
+```bash
+npm install --global cf   # Cloudflare's CLI, once
+cf auth login             # once
+npm run deploy            # build and deploy
 ```
 
 ## Controls

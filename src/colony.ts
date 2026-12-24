@@ -1,6 +1,6 @@
 import { STATES, chooseNextState, enterState, findSunnySpot } from "./behavior";
 import { INITIAL_GECKOS, MAX_GECKOS, MIN_GECKOS, WORLD_H, WORLD_SEED, WORLD_W } from "./config";
-import { type Gecko, createGecko } from "./gecko";
+import { type Gecko, PIVOT_NODE, createGecko } from "./gecko";
 import {
   type Vec2,
   Rng,
@@ -16,6 +16,7 @@ import {
   sub,
   vec,
 } from "./math";
+import { type Fly, MAX_FLIES, createFly, scareFly, updateFly } from "./flies";
 import { updateLegs } from "./legs";
 import { Sunlight } from "./sunlight";
 
@@ -26,13 +27,21 @@ export interface Bounds {
   y1: number;
 }
 
+export type ColonyEvent = { kind: "catch" | "miss"; at: Vec2 };
+
 const EDGE_MARGIN = 30;
+/** How far a gecko can spot a fly. */
+const SIGHT = 120;
 /** Spine nodes that feel for neighbours: snout, shoulders, hips. */
 const SENSE_NODES = [0, 4, 9];
 
 /** All geckos on the rock, plus the shared world they live in. */
 export class Colony {
   geckos: Gecko[] = [];
+  flies: Fly[] = [];
+  /** Things that happened this step, for the renderer's effects. Cleared by the caller. */
+  events: ColonyEvent[] = [];
+  private flyId = 0;
   readonly sunlight = new Sunlight(WORLD_SEED ^ 0x5a5a);
   time = 0;
   /** The part of the world the visitor can actually see. */
@@ -47,6 +56,8 @@ export class Colony {
   reset(count = this.geckos.length || INITIAL_GECKOS): void {
     this.spawnRng = new Rng(WORLD_SEED);
     this.geckos = [];
+    this.flies = [];
+    this.events = [];
     this.nextId = 0;
     this.time = 0;
     for (let i = 0; i < count; i++) this.addGecko();
@@ -79,17 +90,31 @@ export class Colony {
 
   sunAt = (p: Vec2): number => this.sunlight.at(p, this.time);
 
+  /** Release a fly at a point. The oldest fly leaves if there are too many. */
+  addFly(at: Vec2): Fly {
+    if (this.flies.length >= MAX_FLIES) this.flies.shift();
+    const f = createFly(this.flyId++, Math.floor(this.spawnRng.range(1, 2 ** 31)), at);
+    this.flies.push(f);
+    return f;
+  }
+
+  private fly(id: number | null): Fly | undefined {
+    return id === null ? undefined : this.flies.find((f) => f.id === id && !f.eaten && !f.leaving);
+  }
+
   /** Startle every gecko away from `point`. Closer geckos react sooner. */
   startle(point: Vec2): void {
     for (const g of this.geckos) {
       const d = distance(g.pos, point);
       g.threat = vec(point.x, point.y);
+      g.prey = null;
       g.reactDelay = g.rng.range(0, 0.12) + (d / 400) * (1.3 - g.reactivity);
     }
   }
 
   update(dt: number): void {
     this.time += dt;
+    this.flies = this.flies.filter((f) => !f.eaten && updateFly(f, dt));
     for (const g of this.geckos) this.think(g, dt);
     for (const g of this.geckos) this.move(g, dt);
   }
@@ -111,8 +136,17 @@ export class Colony {
       }
     }
 
+    if (g.state !== "flee") this.hunt(g, dt);
+
     if (g.stateTime >= g.stateDuration) {
       if (g.state === "flee") g.threat = null;
+      if (g.prey !== null && this.fly(g.prey)) {
+        // Hunting rhythm: creep, freeze, creep, freeze...
+        enterState(g, g.state === "stalk" ? "freeze" : "stalk");
+        if (g.state === "freeze") g.stateDuration = g.rng.range(0.25, 0.8);
+        this.animateIdle(g, dt);
+        return;
+      }
       const next = chooseNextState(g, this.sunAt(g.pos));
       enterState(g, next);
       if (next === "stroll") {
@@ -124,17 +158,87 @@ export class Colony {
     this.animateIdle(g, dt);
   }
 
+  /** Notice flies, stalk them, and strike when close enough. */
+  private hunt(g: Gecko, dt: number): void {
+    g.fullness = Math.max(0, g.fullness - dt);
+    let prey = this.fly(g.prey);
+    if (g.prey !== null && !prey) {
+      g.prey = null;
+      if (g.state === "stalk" || g.state === "lunge") enterState(g, "freeze");
+    }
+
+    if (!prey && g.fullness <= 0) {
+      // Look for the closest fly in sight.
+      let best: Fly | undefined;
+      let bestD = SIGHT;
+      for (const f of this.flies) {
+        if (f.eaten || f.leaving) continue;
+        const d = distance(f.pos, g.pos);
+        if (d < bestD) {
+          best = f;
+          bestD = d;
+        }
+      }
+      if (!best) {
+        g.noticeTimer = -1;
+        return;
+      }
+      if (g.noticeTimer < 0) g.noticeTimer = g.rng.range(0.15, 0.9) * (1.3 - g.reactivity);
+      g.noticeTimer -= dt;
+      if (g.noticeTimer > 0) return;
+      g.noticeTimer = -1;
+      g.prey = best.id;
+      prey = best;
+      g.goal = null;
+      enterState(g, "freeze");
+      g.stateDuration = g.rng.range(0.2, 0.5);
+    }
+    if (!prey) return;
+
+    // Lock the head on target.
+    const toPrey = Math.atan2(prey.pos.y - g.pos.y, prey.pos.x - g.pos.x);
+    g.headYawTarget = clamp(angleDelta(g.heading, toPrey), -0.7, 0.7);
+    const d = distance(g.pos, prey.pos);
+    const strike = g.length * (prey.landed ? 0.42 : 0.3);
+    const facing = Math.abs(angleDelta(g.heading, toPrey)) < 0.5;
+
+    if (g.state !== "lunge" && d < strike && facing) {
+      enterState(g, "lunge");
+      g.tongue = 1e-3;
+    }
+
+    if (g.state === "lunge" && d < g.length * 0.16) {
+      const caught = g.rng.chance(prey.landed ? 0.9 : 0.55);
+      if (caught) {
+        prey.eaten = true;
+        g.fullness = g.rng.range(6, 12);
+        this.events.push({ kind: "catch", at: vec(prey.pos.x, prey.pos.y) });
+        g.tongueTimer = 0.35;
+      } else {
+        scareFly(prey, g.pos);
+        this.events.push({ kind: "miss", at: vec(prey.pos.x, prey.pos.y) });
+      }
+      g.prey = null;
+      enterState(g, "freeze");
+      g.stateDuration = g.rng.range(0.6, 1.4);
+    }
+  }
+
   /** Head turns, blinks, tongue flicks and the lazy tail curl. */
   private animateIdle(g: Gecko, dt: number): void {
     const still = !STATES[g.state].moving;
 
-    if (g.state === "look" || (g.state === "bask" && g.rng.chance(dt * 0.25))) {
+    const hunting = g.prey !== null;
+    g.tailTwitch = approach(g.tailTwitch, hunting ? 1 : 0, hunting ? 3 : 1.5, dt);
+    if (hunting) {
+      // Head target is set by hunt().
+    } else if (g.state === "look" || (g.state === "bask" && g.rng.chance(dt * 0.25))) {
       if (g.rng.chance(dt * (g.state === "look" ? 1.6 : 1))) g.headYawTarget = g.rng.range(-0.65, 0.65);
     } else if (!still) {
       g.headYawTarget = 0;
     }
     // Geckos move their heads in small snaps rather than slow pans.
-    g.headYaw = approach(g.headYaw, g.headYawTarget, g.state === "look" ? 16 : 7, dt);
+    g.headYaw = approach(g.headYaw, g.headYawTarget, g.state === "look" || hunting ? 16 : 7, dt);
 
     g.tailCurl = approach(g.tailCurl, still ? g.tailCurlTarget : 0, still ? 0.7 : 4, dt);
 
@@ -149,7 +253,7 @@ export class Colony {
     g.tongueTimer -= dt;
     if (g.tongue > 0) g.tongue = Math.min(1, g.tongue + dt / 0.28);
     if (g.tongue >= 1) g.tongue = 0;
-    if (g.tongueTimer <= 0 && still) {
+    if (g.tongueTimer <= 0 && (still || hunting)) {
       g.tongue = 1e-3;
       g.tongueTimer = g.rng.range(3, 9);
     }
@@ -165,8 +269,12 @@ export class Colony {
         return g.dartSpeed;
       case "flee":
         return g.dartSpeed * 1.12;
-      case "stalk":
-        return g.strollSpeed * 0.45;
+      case "stalk": {
+        // Creep closer, slowing right down near striking distance.
+        const prey = this.fly(g.prey);
+        const near = prey ? clamp(distance(prey.pos, g.pos) / (g.length * 1.5), 0.25, 1) : 1;
+        return g.strollSpeed * 0.55 * near;
+      }
       case "lunge":
         return g.dartSpeed * 1.2;
       default:
@@ -212,6 +320,11 @@ export class Colony {
       else s = add(s, scale(normalize(toGoal), 1.8));
     }
 
+    const prey = this.fly(g.prey);
+    if (prey && (g.state === "stalk" || g.state === "lunge")) {
+      s = add(s, scale(normalize(sub(prey.pos, g.pos)), g.state === "lunge" ? 8 : 3));
+    }
+
     if (g.state === "flee" && g.threat) {
       s = add(s, scale(normalize(sub(g.pos, g.threat)), 3));
     }
@@ -234,7 +347,20 @@ export class Colony {
     } else {
       g.angularVelocity = approach(g.angularVelocity, 0, spec.damping, dt);
     }
-    g.heading += g.angularVelocity * dt;
+    const turn = g.angularVelocity * dt;
+    g.heading += turn;
+    // At low speed a lizard turns by shuffling its feet, rotating its whole
+    // body about the torso. Swing the snout around that pivot so the spine
+    // does not fold back on itself.
+    const shuffle = 1 - clamp(g.speed / g.strollSpeed, 0, 1);
+    if (shuffle > 0 && turn !== 0) {
+      const c = g.spine.nodes[PIVOT_NODE];
+      const a = turn * shuffle;
+      const dx = g.pos.x - c.x;
+      const dy = g.pos.y - c.y;
+      g.pos.x = c.x + dx * Math.cos(a) - dy * Math.sin(a);
+      g.pos.y = c.y + dx * Math.sin(a) + dy * Math.cos(a);
+    }
 
     g.speed = approach(g.speed, target, spec.speedRate, dt);
 

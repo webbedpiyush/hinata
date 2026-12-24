@@ -12,6 +12,8 @@ export const SHOULDER_NODE = 4;
 export const HIP_NODE = 10;
 /** Nodes 0..HEAD_END are the head. */
 export const HEAD_END = 3;
+/** Lizards turn on the spot around the middle of the torso, not the snout. */
+export const PIVOT_NODE = 7;
 
 export interface Gecko {
   id: number;
@@ -62,6 +64,13 @@ export interface Gecko {
   threat: Vec2 | null;
   /** Delay before the gecko reacts to a new event. */
   reactDelay: number;
+
+  /** Id of the fly this gecko is hunting, if any. */
+  prey: number | null;
+  /** Time left before the gecko notices a fly it can see. */
+  noticeTimer: number;
+  /** Cool-down after eating, so a full gecko relaxes for a while. */
+  fullness: number;
 }
 
 export function createGecko(id: number, seed: number, pos: Vec2, heading: number): Gecko {
@@ -72,7 +81,7 @@ export function createGecko(id: number, seed: number, pos: Vec2, heading: number
     length,
     // Head and torso are rigid-ish; the tail softens toward the tip.
     stiffness: (i) => (i <= HIP_NODE ? 1 : 1 - 0.55 * ((i - HIP_NODE) / (SPINE_NODES - 1 - HIP_NODE))),
-    maxBend: (i) => (i <= HEAD_END ? 0.32 : i <= HIP_NODE ? 0.2 : 0.34),
+    maxBend: (i) => (i <= HEAD_END ? 0.22 : i <= HIP_NODE ? 0.15 : 0.24),
   });
 
   const g: Gecko = {
@@ -108,6 +117,9 @@ export function createGecko(id: number, seed: number, pos: Vec2, heading: number
     goal: null,
     threat: null,
     reactDelay: 0,
+    prey: null,
+    noticeTimer: -1,
+    fullness: 0,
   };
   g.legs = createLegs(g);
   return g;

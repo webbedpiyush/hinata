@@ -44,3 +44,23 @@ describe("Colony", () => {
     expect(c.geckos.some((g) => g.state === "flee" || g.state === "freeze")).toBe(true);
   });
 });
+
+describe("hunting", () => {
+  it("geckos notice, stalk and eventually eat a fly that lands nearby", () => {
+    const c = new Colony(4);
+    run(c, 1);
+    const g = c.geckos[0];
+    let caught = false;
+    for (let attempt = 0; attempt < 6 && !caught; attempt++) {
+      const f = c.addFly({ x: g.pos.x + Math.cos(g.heading) * 30, y: g.pos.y + Math.sin(g.heading) * 30 });
+      f.landed = true;
+      f.timer = 1e9;
+      for (let i = 0; i < 120 * 12 && !caught; i++) {
+        c.update(1 / 120);
+        caught = c.events.some((e) => e.kind === "catch");
+        c.events.length = 0;
+      }
+    }
+    expect(caught).toBe(true);
+  });
+});

@@ -20,6 +20,12 @@ New to the idea? Read [How hinata works](docs/how-it-works.md).
 
 ![The same rock at night](docs/night.jpg)
 
+It works on phones too. The rock takes the shape of your screen, so an
+upright phone gets a tall rock instead of a cropped strip. Rotating
+re-lays everything out.
+
+<img src="docs/phone.jpg" alt="hinata on a phone, held upright" width="260" />
+
 ## Run
 
 ```bash
@@ -47,6 +53,9 @@ npm test          # simulation tests (spine, IK, gait, behaviour, hunting)
 | `D` | Show the skeleton: spine, planted (green) and stepping (red) feet, state. |
 | `H` | Hide the interface. |
 | `R` | Reset the rock. |
+
+On a touch screen, use the buttons in the panel. The arrow folds the panel
+down to a small title.
 
 ## Tune
 

@@ -31,13 +31,22 @@ flee threats           gait sway                   two-bone IK              ligh
 | Behaviour | What does the gecko want? | `behavior.ts`, `colony.ts` |
 | Locomotion | How does the snout move? | `colony.ts` |
 | Body | Where is every part of the body? | `spine.ts`, `legs.ts`, `ik.ts` |
-| Drawing | What pixels show that pose? | `gecko-renderer.ts`, `scene.ts`, `night.ts` |
+| Drawing | What pixels show that pose? | `gecko-renderer.ts`, `rock.ts`, `scene.ts`, `night.ts` |
 
 ## World, time and determinism
 
-- The world is `480 × 270` units. It is drawn into a buffer at twice that
-  size and scaled to the window with nearest-neighbour filtering, which gives
-  the crisp pixel look (`view.ts`).
+- The world takes the **shape of the screen** (`fitWorld` in `config.ts`).
+  On a 16:9 desktop it is `480 × 270` units. On a phone held upright it is
+  tall, about `242 × 523`, so the whole rock is visible instead of a cropped
+  strip. The short side shows 270 units on large screens and a little less
+  on phones, so geckos stay a comfortable size under a thumb.
+- Rotating the phone or resizing the window reshapes the world. The rock is
+  re-baked, the sunlight patches are spread out again, and every gecko and
+  fly moves to the same relative place with its body intact
+  (`Colony.relayout`).
+- The world is drawn into a buffer at twice its size and scaled to the
+  window with nearest-neighbour filtering, which gives the crisp pixel look
+  (`view.ts`).
 - The simulation runs at a fixed **120 updates per second** (`loop.ts`). Each
   displayed frame runs as many fixed steps as the real elapsed time needs. A
   slow display and a fast display therefore produce the same motion.
@@ -290,11 +299,24 @@ Several geckos can chase the same fly. The quickest one wins.
 
 ### The scene
 
-- `scene.ts` bakes the sandstone **once** into an offscreen canvas. Two
-  layers of fractal value noise (`noise.ts`) set the colour. Wavy strata come
-  from a sine warped by noise. Fine grain and mineral specks are added on
-  top, then random-walk cracks with a light lip and dark gap, lichen
-  clusters and pebbles.
+- `rock.ts` paints the sandstone **once** into an offscreen canvas:
+  1. **Relief.** A height map is built from three bands of fractal value
+     noise (`noise.ts`): broad swells, medium bumps and fine grain. Each
+     pixel's surface normal comes from the height slope and is lit from the
+     top-left (Lambert shading). The contrast is kept low on purpose: the
+     geckos, not the rock, are the subject.
+  2. **Material.** Colour follows the same height. Wind-blown sand settles
+     in the deepest hollows, iron-rich layers streak the stone red, and dark
+     weathering patches sit on exposed ground.
+  3. **Detail.** Random-walk cracks are drawn as grooves: a soft shadowed
+     trough, a lit lip on the side facing the light, and a dark gap. Moss and
+     small grass tufts grow from the cracks. Lichen grows as lobed rosettes
+     with a paler rim and tiny fruiting dots. Stones are shaded and cast
+     shadows away from the light. Fallen leaves with veins and twigs lie on
+     top, and a soft vignette frames everything.
+
+  The amount of detail scales with the world's area, so a phone's rock is as
+  rich as a desktop's. The bake takes about 130 ms.
 - **Dappled light.** Every frame a shade layer fills the rock, then light
   holes are cut out of it. Each sun patch is a cluster of overlapping flecks
   that shimmer slightly faster than the patch drifts, like leaves rustling.
@@ -311,7 +333,8 @@ Several geckos can chase the same fly. The quickest one wins.
   bounding check skips pairs that are far apart. Only nearby pairs compare
   their 12 × 12 body circles. A minute of simulation with 16 geckos runs in
   about 1.5 s of CPU. For hundreds of geckos, use a spatial grid.
-- Draw scratch arrays are reused, and the rock is a single `drawImage`.
+- Draw scratch arrays are reused, and the rock is a single `drawImage`. It
+  is only re-baked when the world changes shape, after the resize settles.
 
 ## Changing things
 
@@ -325,6 +348,8 @@ Several geckos can chase the same fly. The quickest one wins.
 | New colour morph | `appearance.ts` | add to `PALETTES` and the pattern switch |
 | Body shape (drawn and collision) | `gecko.ts` | `PROFILE_KEYS` |
 | More or less sun | `sunlight.ts` | patch count, radius, drift |
+| Rock look | `rock.ts` | palette, `relief`, detail counts |
+| World size on phones | `config.ts` | `fitWorld` |
 
 ## Summary
 

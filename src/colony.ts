@@ -1,5 +1,5 @@
 import { STATES, chooseNextState, enterState, findSunnySpot } from "./behavior";
-import { INITIAL_GECKOS, MAX_GECKOS, MIN_GECKOS, WORLD_H, WORLD_SEED, WORLD_W } from "./config";
+import { INITIAL_GECKOS, MAX_GECKOS, MIN_GECKOS, world, WORLD_SEED } from "./config";
 import { type Gecko, PIVOT_NODE, createGecko } from "./gecko";
 import {
   type Vec2,
@@ -43,13 +43,13 @@ export class Colony {
   /** Things that happened this step, for the renderer's effects. Cleared by the caller. */
   events: ColonyEvent[] = [];
   private flyId = 0;
-  readonly sunlight = new Sunlight(WORLD_SEED ^ 0x5a5a);
+  sunlight = new Sunlight(WORLD_SEED ^ 0x5a5a);
   time = 0;
   /** 0 = midday, 1 = night. Eases toward `nightTarget`. */
   night = 0;
   nightTarget = 0;
   /** The part of the world the visitor can actually see. */
-  bounds: Bounds = { x0: 0, y0: 0, x1: WORLD_W, y1: WORLD_H };
+  bounds: Bounds = { x0: 0, y0: 0, x1: world.w, y1: world.h };
   private spawnRng = new Rng(WORLD_SEED);
   private nextId = 0;
 
@@ -119,10 +119,42 @@ export class Colony {
     return id === null ? undefined : this.flies.find((f) => f.id === id && !f.eaten && !f.leaving);
   }
 
+  /**
+   * The world changed shape (window resized or phone rotated). Move every
+   * gecko and fly to the same relative place on the new rock, keeping bodies
+   * intact, and lay the sunlight out again.
+   */
+  relayout(oldW: number, oldH: number): void {
+    const sx = world.w / oldW;
+    const sy = world.h / oldH;
+    for (const g of this.geckos) {
+      const c = g.spine.nodes[PIVOT_NODE];
+      const dx = c.x * sx - c.x;
+      const dy = c.y * sy - c.y;
+      g.pos.x += dx;
+      g.pos.y += dy;
+      for (const n of g.spine.nodes) {
+        n.x += dx;
+        n.y += dy;
+      }
+      for (const leg of g.legs) {
+        leg.foot.x += dx;
+        leg.foot.y += dy;
+      }
+      g.goal = null;
+    }
+    for (const f of this.flies) {
+      f.pos = vec(f.pos.x * sx, f.pos.y * sy);
+      f.home = vec(f.home.x * sx, f.home.y * sy);
+    }
+    this.sunlight = new Sunlight(WORLD_SEED ^ 0x5a5a);
+    this.bounds = { x0: 0, y0: 0, x1: world.w, y1: world.h };
+  }
+
   /** The gecko whose body is under `point`, if any. */
-  geckoAt(point: Vec2): Gecko | undefined {
+  geckoAt(point: Vec2, slop = 0): Gecko | undefined {
     for (const g of [...this.geckos].reverse()) {
-      for (let i = 0; i < 16; i++) if (distance(g.spine.nodes[i], point) < g.width * 1.8) return g;
+      for (let i = 0; i < 16; i++) if (distance(g.spine.nodes[i], point) < g.width * 1.8 + slop) return g;
     }
     return undefined;
   }
@@ -412,8 +444,8 @@ export class Colony {
 
     g.pos.x += Math.cos(dir) * g.speed * dt;
     g.pos.y += Math.sin(dir) * g.speed * dt;
-    g.pos.x = clamp(g.pos.x, 2, WORLD_W - 2);
-    g.pos.y = clamp(g.pos.y, 2, WORLD_H - 2);
+    g.pos.x = clamp(g.pos.x, 2, world.w - 2);
+    g.pos.y = clamp(g.pos.y, 2, world.h - 2);
 
     g.spine.update(g.pos, dir);
   }

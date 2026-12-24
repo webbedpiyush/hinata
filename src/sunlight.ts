@@ -1,4 +1,4 @@
-import { WORLD_H, WORLD_W } from "./config";
+import { world } from "./config";
 import { type Vec2, Rng, TAU, clamp } from "./math";
 
 interface Patch {
@@ -22,13 +22,16 @@ export class Sunlight {
 
   constructor(seed: number, count = 8) {
     const rng = new Rng(seed);
+    // A 4 × 2 grid on a wide rock, 2 × 4 on a tall one.
+    const cols = world.w >= world.h ? 4 : 2;
+    const rows = Math.ceil(count / cols);
     this.patches = Array.from({ length: count }, (_, i) => {
       // Spread patches roughly evenly across the rock, then jitter.
-      const col = i % 4;
-      const row = Math.floor(i / 4) % 2;
+      const col = i % cols;
+      const row = Math.floor(i / cols) % rows;
       return {
-        x: ((col + 0.5) / 4) * WORLD_W + rng.range(-35, 35),
-        y: ((row + 0.5) / 2) * WORLD_H + rng.range(-30, 30),
+        x: ((col + 0.5) / cols) * world.w + rng.range(-30, 30),
+        y: ((row + 0.5) / rows) * world.h + rng.range(-30, 30),
         radius: rng.range(34, 62),
         driftX: rng.range(10, 26),
         driftY: rng.range(8, 20),

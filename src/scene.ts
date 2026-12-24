@@ -1,4 +1,4 @@
-import { RENDER_SCALE, WORLD_H, WORLD_SEED, WORLD_W } from "./config";
+import { RENDER_SCALE, world, WORLD_SEED } from "./config";
 import { Rng, TAU, clamp } from "./math";
 import { fbm } from "./noise";
 import type { Sunlight } from "./sunlight";
@@ -11,8 +11,8 @@ const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] -
  * per-frame cost is a single drawImage.
  */
 export function bakeRock(seed = WORLD_SEED): HTMLCanvasElement {
-  const w = WORLD_W * RENDER_SCALE;
-  const h = WORLD_H * RENDER_SCALE;
+  const w = world.w * RENDER_SCALE;
+  const h = world.h * RENDER_SCALE;
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -78,14 +78,14 @@ function drawCracks(ctx: CanvasRenderingContext2D, rng: Rng): void {
       ctx.stroke();
     }
   };
-  for (let i = 0; i < 7; i++) crack(rng.range(0, WORLD_W), rng.range(0, WORLD_H), rng.range(0, TAU), rng.range(40, 140), rng.range(0.6, 1.3), 0);
+  for (let i = 0; i < 7; i++) crack(rng.range(0, world.w), rng.range(0, world.h), rng.range(0, TAU), rng.range(40, 140), rng.range(0.6, 1.3), 0);
 }
 
 function drawLichen(ctx: CanvasRenderingContext2D, rng: Rng): void {
   const colors = ["rgba(196, 204, 150, 0.8)", "rgba(222, 160, 70, 0.75)", "rgba(170, 186, 160, 0.7)"];
   for (let i = 0; i < 14; i++) {
-    const cx = rng.range(0, WORLD_W);
-    const cy = rng.range(0, WORLD_H);
+    const cx = rng.range(0, world.w);
+    const cy = rng.range(0, world.h);
     const color = colors[rng.int(0, colors.length)];
     const size = rng.range(3, 11);
     for (let k = 0; k < 26; k++) {
@@ -101,8 +101,8 @@ function drawLichen(ctx: CanvasRenderingContext2D, rng: Rng): void {
 
 function drawPebbles(ctx: CanvasRenderingContext2D, rng: Rng): void {
   for (let i = 0; i < 40; i++) {
-    const x = rng.range(0, WORLD_W);
-    const y = rng.range(0, WORLD_H);
+    const x = rng.range(0, world.w);
+    const y = rng.range(0, world.h);
     const r = rng.range(0.8, 2.8);
     const tone = rng.range(0.7, 1.15);
     ctx.fillStyle = "rgba(70, 40, 18, 0.35)";
@@ -142,8 +142,8 @@ export class Dapple {
     private readonly sun: Sunlight,
     seed = WORLD_SEED,
   ) {
-    this.canvas.width = WORLD_W;
-    this.canvas.height = WORLD_H;
+    this.canvas.width = world.w;
+    this.canvas.height = world.h;
     this.ctx = this.canvas.getContext("2d")!;
     const rng = new Rng(seed ^ 0xd4991e);
     sun.patches.forEach((p, i) => {
@@ -160,9 +160,9 @@ export class Dapple {
   draw(target: CanvasRenderingContext2D, time: number, shade = 0.38): void {
     const c = this.ctx;
     c.globalCompositeOperation = "source-over";
-    c.clearRect(0, 0, WORLD_W, WORLD_H);
+    c.clearRect(0, 0, world.w, world.h);
     c.fillStyle = `rgba(54, 32, 42, ${shade})`;
-    c.fillRect(0, 0, WORLD_W, WORLD_H);
+    c.fillRect(0, 0, world.w, world.h);
 
     c.globalCompositeOperation = "destination-out";
     for (const f of this.flecks) {
@@ -182,7 +182,7 @@ export class Dapple {
 
     target.save();
     target.imageSmoothingEnabled = true;
-    target.drawImage(this.canvas, 0, 0, WORLD_W, WORLD_H);
+    target.drawImage(this.canvas, 0, 0, world.w, world.h);
 
     // A warm glow where the sun lands.
     target.globalCompositeOperation = "soft-light";

@@ -1,4 +1,4 @@
-import { WORLD_H, WORLD_W } from "./config";
+import { world } from "./config";
 import { type Vec2, Rng, TAU, approach, clamp, vec } from "./math";
 
 export const MAX_FLIES = 6;
@@ -51,14 +51,14 @@ export function updateFly(f: Fly, dt: number): boolean {
     f.leaving = true;
     f.landed = false;
     const a = f.rng.range(0, TAU);
-    f.home = vec(WORLD_W / 2 + Math.cos(a) * WORLD_W, WORLD_H / 2 + Math.sin(a) * WORLD_W);
+    f.home = vec(world.w / 2 + Math.cos(a) * world.w, world.h / 2 + Math.sin(a) * world.w);
   }
 
   if (!f.leaving && f.timer <= 0) {
     if (f.landed || f.rng.chance(0.45)) {
       // Take off and drift to a new spot nearby.
       f.landed = false;
-      f.home = vec(clamp(f.home.x + f.rng.range(-50, 50), 20, WORLD_W - 20), clamp(f.home.y + f.rng.range(-40, 40), 20, WORLD_H - 20));
+      f.home = vec(clamp(f.home.x + f.rng.range(-50, 50), 20, world.w - 20), clamp(f.home.y + f.rng.range(-40, 40), 20, world.h - 20));
       f.timer = f.rng.range(1.5, 3.5);
     } else {
       f.landed = true;
@@ -84,7 +84,7 @@ export function updateFly(f: Fly, dt: number): boolean {
   f.pos.x = approach(f.pos.x, target.x, rate, dt) + f.rng.range(-0.25, 0.25);
   f.pos.y = approach(f.pos.y, target.y, rate, dt) + f.rng.range(-0.25, 0.25);
 
-  const out = f.pos.x < -30 || f.pos.x > WORLD_W + 30 || f.pos.y < -30 || f.pos.y > WORLD_H + 30;
+  const out = f.pos.x < -30 || f.pos.x > world.w + 30 || f.pos.y < -30 || f.pos.y > world.h + 30;
   return !(f.leaving && out);
 }
 
@@ -92,7 +92,7 @@ export function updateFly(f: Fly, dt: number): boolean {
 export function scareFly(f: Fly, from: Vec2): void {
   const a = Math.atan2(f.pos.y - from.y, f.pos.x - from.x) + f.rng.range(-0.6, 0.6);
   f.landed = false;
-  f.home = vec(clamp(f.pos.x + Math.cos(a) * 60, 15, WORLD_W - 15), clamp(f.pos.y + Math.sin(a) * 60, 15, WORLD_H - 15));
+  f.home = vec(clamp(f.pos.x + Math.cos(a) * 60, 15, world.w - 15), clamp(f.pos.y + Math.sin(a) * 60, 15, world.h - 15));
   f.timer = f.rng.range(2, 4);
 }
 

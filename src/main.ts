@@ -1,6 +1,6 @@
 import "./styles.css";
 import { Colony } from "./colony";
-import { INITIAL_GECKOS, WORLD_H, WORLD_W } from "./config";
+import { INITIAL_GECKOS, world } from "./config";
 import { Effects } from "./effects";
 import { drawFly, drawFlyShadow } from "./flies";
 import { drawEyeShine, drawGecko, drawGeckoDebug, drawGeckoShadow } from "./gecko-renderer";
@@ -11,24 +11,42 @@ import { Night } from "./night";
 import { Dapple, bakeRock } from "./scene";
 import { View } from "./view";
 
+/** Keep roughly the same density of geckos whatever the size of the rock. */
 function startingCount(): number {
-  const b = view.visibleWorld();
-  const share = ((b.x1 - b.x0) * (b.y1 - b.y0)) / (WORLD_W * WORLD_H);
-  return Math.max(3, Math.min(INITIAL_GECKOS, Math.round(INITIAL_GECKOS * share * 2.2)));
+  const share = (world.w * world.h) / (480 * 270);
+  return Math.max(3, Math.min(INITIAL_GECKOS, Math.round(INITIAL_GECKOS * share)));
 }
 
 const canvas = document.querySelector<HTMLCanvasElement>("#scene")!;
 const view = new View(canvas);
 const colony = new Colony(0);
-// Spawn inside what is actually on screen, and fewer geckos on small screens.
-colony.bounds = view.visibleWorld();
+// The view has already sized the world to the screen; rebuild the light for it.
+colony.relayout(world.w, world.h);
 colony.reset(startingCount());
-const rock = bakeRock();
-const dapple = new Dapple(colony.sunlight);
+let rock = bakeRock();
+let dapple = new Dapple(colony.sunlight);
 const effects = new Effects();
-const night = new Night();
+let night = new Night();
+
+// Resizing or rotating the phone reshapes the world. Re-baking the rock takes
+// a moment, so wait until the resize settles.
+let resizeTimer = 0;
+window.addEventListener("resize", () => {
+  view.resize();
+  window.clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(() => {
+    const old = { w: world.w, h: world.h };
+    if (view.fitWorld()) {
+      colony.relayout(old.w, old.h);
+      rock = bakeRock();
+      dapple = new Dapple(colony.sunlight);
+      night = new Night();
+    }
+    view.resize();
+  }, 180);
+});
 let debug = false;
-let pointer: Vec2 = vec(WORLD_W / 2, WORLD_H / 2);
+let pointer: Vec2 = vec(world.w / 2, world.h / 2);
 
 const actions = {
   more: () => {
@@ -45,7 +63,6 @@ const actions = {
     effects.dust(pointer, 10);
   },
   reset: () => {
-    colony.bounds = view.visibleWorld();
     colony.reset();
     hud.setCount(colony.geckos.length);
   },
@@ -67,7 +84,9 @@ canvas.addEventListener("pointermove", (e) => {
 canvas.addEventListener("pointerdown", (e) => {
   const p = view.toWorld(e.clientX, e.clientY);
   pointer = p;
-  const g = colony.geckoAt(p);
+  // Fingers are blunt: give touches a more forgiving hit area on geckos.
+  const slop = e.pointerType === "touch" ? 12 * view.unitsPerCssPixel() : 0;
+  const g = colony.geckoAt(p, slop);
   if (g) {
     colony.poke(g, p);
     effects.dust(p, 6);
@@ -111,7 +130,6 @@ window.addEventListener("keydown", (e) => {
 
 startLoop(
   (dt) => {
-    colony.bounds = view.visibleWorld();
     colony.update(dt);
     for (const ev of colony.events) {
       if (ev.kind === "catch") effects.sparkle(ev.at);
@@ -123,7 +141,7 @@ startLoop(
   () => {
     const ctx = view.begin();
     const t = colony.time;
-    ctx.drawImage(rock, 0, 0, WORLD_W, WORLD_H);
+    ctx.drawImage(rock, 0, 0, world.w, world.h);
     for (const g of colony.geckos) drawGeckoShadow(ctx, g, t);
     const n = colony.night;
     for (const f of colony.flies) if (f.altitude < 0.5) drawFly(ctx, f, n);

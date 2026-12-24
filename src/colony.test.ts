@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Colony } from "./colony";
-import { WORLD_H, WORLD_W } from "./config";
+import { world } from "./config";
 
 const run = (c: Colony, seconds: number) => {
   for (let i = 0; i < seconds * 120; i++) c.update(1 / 120);
@@ -20,9 +20,9 @@ describe("Colony", () => {
     run(c, 90);
     for (const g of c.geckos) {
       expect(g.pos.x).toBeGreaterThanOrEqual(0);
-      expect(g.pos.x).toBeLessThanOrEqual(WORLD_W);
+      expect(g.pos.x).toBeLessThanOrEqual(world.w);
       expect(g.pos.y).toBeGreaterThanOrEqual(0);
-      expect(g.pos.y).toBeLessThanOrEqual(WORLD_H);
+      expect(g.pos.y).toBeLessThanOrEqual(world.h);
     }
   });
 
@@ -39,7 +39,7 @@ describe("Colony", () => {
   it("makes geckos flee when startled", () => {
     const c = new Colony(4);
     run(c, 1);
-    c.startle({ x: WORLD_W / 2, y: WORLD_H / 2 });
+    c.startle({ x: world.w / 2, y: world.h / 2 });
     run(c, 0.6);
     expect(c.geckos.some((g) => g.state === "flee" || g.state === "freeze")).toBe(true);
   });
@@ -88,7 +88,7 @@ describe("bodies are solid", () => {
     let worst = 0;
     for (let i = 0; i < 120 * 90; i++) {
       c.update(1 / 120);
-      if (i % 2400 === 0) c.addFly({ x: WORLD_W / 2, y: WORLD_H / 2 });
+      if (i % 2400 === 0) c.addFly({ x: world.w / 2, y: world.h / 2 });
       if (i > 120 && i % 10 === 0) worst = Math.max(worst, deepestBodyOverlap(c.geckos));
     }
     // Allow a sliver for the soft, lagging tail tip.

@@ -1,10 +1,11 @@
-import { RENDER_SCALE, WORLD_H, WORLD_W } from "./config";
+import { RENDER_SCALE, fitWorld, world } from "./config";
 import type { Vec2 } from "./math";
 
 /**
  * Owns the visible canvas and a small offscreen buffer. Everything is drawn in
- * world units into the buffer; `present` scales it to the window, letterboxed
- * at 16:9 with nearest-neighbour filtering.
+ * world units into the buffer; `present` scales it to the window with
+ * nearest-neighbour filtering. The world is sized to the screen's shape
+ * (see `fitWorld`), so the scale fills the window with nothing cropped.
  */
 export class View {
   readonly buffer: HTMLCanvasElement;
@@ -14,16 +15,30 @@ export class View {
 
   constructor(readonly screen: HTMLCanvasElement) {
     this.buffer = document.createElement("canvas");
-    this.buffer.width = WORLD_W * RENDER_SCALE;
-    this.buffer.height = WORLD_H * RENDER_SCALE;
     this.ctx = this.buffer.getContext("2d")!;
     this.screenCtx = screen.getContext("2d")!;
+    Object.assign(world, fitWorld(window.innerWidth, window.innerHeight));
     this.resize();
-    window.addEventListener("resize", () => this.resize());
   }
 
+  /** Size the world (and buffer) for the current window. Returns true if the world changed shape. */
+  fitWorld(): boolean {
+    const next = fitWorld(window.innerWidth, window.innerHeight);
+    if (next.w === world.w && next.h === world.h) return false;
+    Object.assign(world, next);
+    return true;
+  }
+
+  /** Match the screen canvas to the window and the buffer to the world. */
   resize(): void {
-    const dpr = window.devicePixelRatio || 1;
+    const bw = world.w * RENDER_SCALE;
+    const bh = world.h * RENDER_SCALE;
+    if (this.buffer.width !== bw || this.buffer.height !== bh) {
+      this.buffer.width = bw;
+      this.buffer.height = bh;
+    }
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
     const cw = window.innerWidth;
     const ch = window.innerHeight;
     this.screen.width = Math.round(cw * dpr);
@@ -31,11 +46,11 @@ export class View {
     this.screen.style.width = `${cw}px`;
     this.screen.style.height = `${ch}px`;
 
-    // Cover the window (crop the overflow) so there are no letterbox bars on
-    // phones, but never crop more than the world can afford.
-    const s = Math.max(this.screen.width / WORLD_W, this.screen.height / WORLD_H);
-    const w = WORLD_W * s;
-    const h = WORLD_H * s;
+    // Cover the window. The world already has (almost) the window's aspect,
+    // so at most a sliver is cropped on unusually wide or tall screens.
+    const s = Math.max(this.screen.width / world.w, this.screen.height / world.h);
+    const w = world.w * s;
+    const h = world.h * s;
     this.box = { x: (this.screen.width - w) / 2, y: (this.screen.height - h) / 2, w, h };
   }
 
@@ -48,24 +63,27 @@ export class View {
   present(): void {
     const c = this.screenCtx;
     c.imageSmoothingEnabled = false;
-    c.fillStyle = "#000";
-    c.fillRect(0, 0, this.screen.width, this.screen.height);
     c.drawImage(this.buffer, this.box.x, this.box.y, this.box.w, this.box.h);
   }
 
   /** Convert a client (CSS pixel) position into world coordinates. */
   toWorld(clientX: number, clientY: number): Vec2 {
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = this.screen.width / Math.max(window.innerWidth, 1);
     return {
-      x: ((clientX * dpr - this.box.x) / this.box.w) * WORLD_W,
-      y: ((clientY * dpr - this.box.y) / this.box.h) * WORLD_H,
+      x: ((clientX * dpr - this.box.x) / this.box.w) * world.w,
+      y: ((clientY * dpr - this.box.y) / this.box.h) * world.h,
     };
   }
 
-  /** The part of the world currently visible on screen (the rest is cropped). */
+  /** World units per CSS pixel: how big a finger is in the world. */
+  unitsPerCssPixel(): number {
+    return (world.w / this.box.w) * (this.screen.width / Math.max(window.innerWidth, 1));
+  }
+
+  /** The part of the world currently visible on screen. */
   visibleWorld(): { x0: number; y0: number; x1: number; y1: number } {
     const a = this.toWorld(0, 0);
     const b = this.toWorld(window.innerWidth, window.innerHeight);
-    return { x0: Math.max(0, a.x), y0: Math.max(0, a.y), x1: Math.min(WORLD_W, b.x), y1: Math.min(WORLD_H, b.y) };
+    return { x0: Math.max(0, a.x), y0: Math.max(0, a.y), x1: Math.min(world.w, b.x), y1: Math.min(world.h, b.y) };
   }
 }
